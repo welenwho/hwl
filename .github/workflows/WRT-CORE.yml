@@ -111,6 +111,7 @@ jobs:
 
           {
             echo "WRT_INFO=${WRT_SOURCE%%/*}"
+            echo "WRT_ARTIFACT_BRANCH=$(jq -rn --arg branch "$WRT_BRANCH" '$branch | @uri')"
             echo "WRT_MARK=${GITHUB_REPOSITORY%%/*}"
             echo "WRT_DATE=$(TZ=UTC-8 date +"%y.%m.%d-%H.%M.%S")"
             echo "WRT_CACHE_PREFIX=$WRT_CACHE_PREFIX"
@@ -227,7 +228,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: build-reports-${{env.WRT_CONFIG}}-${{env.WRT_INFO}}-${{github.run_attempt}}
+          name: build-reports-${{env.WRT_CONFIG}}-${{env.WRT_INFO}}-${{env.WRT_ARTIFACT_BRANCH}}-${{github.run_attempt}}
           path: ./build-reports/
           retention-days: 7
 
