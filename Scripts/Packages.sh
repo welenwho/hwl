@@ -163,7 +163,10 @@ MIGRATE_RUST_PACKAGE_HELPERS() {
 	done < <(find ./package ./feeds -type f -name Makefile -exec grep -lZF \
 		-e 'feeds/packages/lang/rust/' -e 'PKG_BUILD_DEPENDS:=rust/host' {} +)
 }
-MIGRATE_RUST_PACKAGE_HELPERS
+# Older trees use the feed's rust/host and its helpers.
+if [ -f ./include/rust-package.mk ] && [ -f ./include/rust-host-build.mk ] && [ -f ./include/rust-values.mk ]; then
+	MIGRATE_RUST_PACKAGE_HELPERS
+fi
 
 #更新软件包版本
 UPDATE_VERSION() {
