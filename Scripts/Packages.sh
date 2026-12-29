@@ -31,8 +31,19 @@ UPDATE_PACKAGE() {
 		fi
 	done
 
-	# 克隆 GitHub 仓库
-	git clone --depth=1 --single-branch --branch "$PKG_BRANCH" "https://github.com/$PKG_REPO.git" "$REPO_PATH" || exit 1
+	# Review builds fetch and verify the exact revision, even if the branch moves.
+	local PKG_URL="https://github.com/$PKG_REPO.git" PKG_REV
+	if [[ -n ${WRT_PACKAGE_LOCK:-} ]]; then
+		PKG_REV=$(awk -v url="$PKG_URL" '$1 == url { print $2 }' "$WRT_PACKAGE_LOCK") || exit 1
+		[[ $PKG_REV =~ ^[0-9a-f]{40}$ ]] || { echo "Missing or ambiguous package lock: $PKG_URL" >&2; exit 1; }
+		mkdir "$REPO_PATH" && git init -q "$REPO_PATH" && git -C "$REPO_PATH" remote add origin "$PKG_URL" &&
+			git -C "$REPO_PATH" fetch --no-tags --depth=1 origin "$PKG_REV" &&
+			git -C "$REPO_PATH" checkout -q --detach FETCH_HEAD &&
+			[[ $(git -C "$REPO_PATH" rev-parse HEAD) == "$PKG_REV" ]] || exit 1
+		printf '%s %s\n' "$PKG_URL" "$PKG_REV" >> "${WRT_PACKAGE_REVISIONS:?}" || exit 1
+	else
+		git clone --depth=1 --single-branch --branch "$PKG_BRANCH" "$PKG_URL" "$REPO_PATH" || exit 1
+	fi
 
 	# 处理克隆的仓库
 	if [[ "$PKG_SPECIAL" == "pkg" ]]; then
