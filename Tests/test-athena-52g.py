@@ -172,12 +172,21 @@ class Athena52gTests(unittest.TestCase):
         self.assertEqual(self.dts.read_text(), original)
         self.assertFalse(self.config.exists())
 
-    def test_configs_without_the_switch_are_left_alone(self):
-        original = self.dts.read_text()
+    def test_no_wifi_override_does_not_reenable_qcn9074(self):
+        config = (ROOT / "Config/IPQ60XX-WIFI-NO.txt").read_text()
+        self.config.write_text(config)
         result = self.run_hook("IPQ60XX-WIFI-NO", "y")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(self.dts.read_text(), original)
-        self.assertFalse(self.config.exists())
+        self.assertEqual(self.dts.read_text(), DTS_BODY)
+        self.assertEqual(self.config.read_text(), config)
+        self.assertEqual(
+            self.package_line(),
+            DEVICE_PACKAGES + '"-ipq-wifi-jdcloud_re-cs-02 -ath11k-firmware-qcn9074 -ath11k-firmware-qcn9074-ddwrt"',
+        )
+        self.assertIn(
+            'CONFIG_TARGET_DEVICE_PACKAGES_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01="-ipq-wifi-jdcloud_re-ss-01"',
+            config.splitlines(),
+        )
 
 
 if __name__ == "__main__":
