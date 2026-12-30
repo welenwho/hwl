@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Artifact-only validation of the QCA-ALL matrix; not a release workflow.
+# Artifact-only validation of the production QCA-ALL inputs; not a release workflow.
 name: QCA-ALL Review
 
 on:
@@ -22,15 +22,13 @@ jobs:
         config: [IPQ60XX-WIFI-YES-RE-CS-02, IPQ60XX-WIFI-YES-RE-SS-01, IPQ807X-WIFI-YES, IPQ60XX-WIFI-NO]
         source:
           - lane: main
-            ref: welenwho/wrt-review-fixes
             sha: c46e8ccbc4e289110619d9ac373ceb2e2ed4c97a
           - lane: owrt
-            ref: welenwho/wrt-review-owrt
             sha: e73c313c8cd8043691383f8cc71b71c210429fed
     env:
+      HWL_PRODUCTION_SHA: 13965ac11528113c6446a5b45296e2cd6e8c44bb
       WRT_CONFIG: ${{ matrix.config }}
       WRT_BRANCH: ${{ matrix.source.lane }}
-      WRT_REF: ${{ matrix.source.ref }}
       WRT_HASH: ${{ matrix.source.sha }}
       WRT_REPO: https://github.com/welenwho/wrt.git
       WRT_SOURCE: welenwho/wrt
@@ -54,6 +52,18 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Verify hwl production inputs
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          test "$(git rev-parse FETCH_HEAD)" = "$HWL_PRODUCTION_SHA"
+          git diff --exit-code "$HWL_PRODUCTION_SHA" "$GITHUB_SHA" -- \
+            .github/scripts .github/workflows/WRT-CORE.yml Config Scripts Tests
+          mkdir -p build-reports
+          git rev-parse FETCH_HEAD | tee build-reports/hwl-production-commit.txt
+          git ls-tree -r FETCH_HEAD -- .github/scripts .github/workflows/WRT-CORE.yml Config Scripts Tests \
+            > build-reports/hwl-production-inputs.txt
+
       - name: Prepare build host
         env:
           DEBIAN_FRONTEND: noninteractive
@@ -61,8 +71,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           mkdir -p build-reports
           {
-            printf 'CI SHA: %s\nSource SHA: %s\nConfig: %s\nLane: %s\n' \
-              "$GITHUB_SHA" "$WRT_HASH" "$WRT_CONFIG" "$WRT_BRANCH"
+            printf 'CI SHA: %s\nSource SHA: %s\nConfig: %s\nLane: %s\nHwl production SHA: %s\n' \
+              "$GITHUB_SHA" "$WRT_HASH" "$WRT_CONFIG" "$WRT_BRANCH" "$HWL_PRODUCTION_SHA"
             uname -a
             lscpu
             df -h
@@ -85,7 +95,7 @@ jobs:
           cd wrt
           git init -q
           git remote add origin "$WRT_REPO"
-          git fetch --no-tags --depth=1 origin "refs/heads/$WRT_REF"
+          git fetch --no-tags --depth=1 origin "refs/heads/$WRT_BRANCH"
           git checkout -q --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$WRT_HASH"
           printf '%s\n' "$WRT_HASH" > "$GITHUB_WORKSPACE/build-reports/source-commit.txt"
@@ -103,7 +113,8 @@ jobs:
 
           export WRT_PACKAGE_LOCK="$lockdir/packages.lock"
           export WRT_PACKAGE_REVISIONS="$GITHUB_WORKSPACE/build-reports/package-revisions.txt"
-          bash "$GITHUB_WORKSPACE/Scripts/Packages.sh" 2>&1 | tee "$GITHUB_WORKSPACE/build-reports/custom-packages.log"
+          BASH_ENV="$lockdir/locked-package-checkout.sh" \
+            bash "$GITHUB_WORKSPACE/Scripts/Packages.sh" 2>&1 | tee "$GITHUB_WORKSPACE/build-reports/custom-packages.log"
           diff -u <(LC_ALL=C sort "$WRT_PACKAGE_LOCK") <(LC_ALL=C sort "$WRT_PACKAGE_REVISIONS")
           bash "$GITHUB_WORKSPACE/Scripts/Handles.sh"
           bash "$GITHUB_WORKSPACE/.github/scripts/prepare-i2c-tools.sh"
