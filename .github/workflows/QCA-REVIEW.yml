@@ -23,10 +23,10 @@ jobs:
         source:
           - lane: main
             ref: welenwho/wrt-review-fixes
-            sha: 3dcbebcc71a89151206c0059071a3abce4813e8c
+            sha: c46e8ccbc4e289110619d9ac373ceb2e2ed4c97a
           - lane: owrt
             ref: welenwho/wrt-review-owrt
-            sha: e49b33d40f21f84ef372461684d7c35bebfc0ea6
+            sha: e73c313c8cd8043691383f8cc71b71c210429fed
     env:
       WRT_CONFIG: ${{ matrix.config }}
       WRT_BRANCH: ${{ matrix.source.lane }}
